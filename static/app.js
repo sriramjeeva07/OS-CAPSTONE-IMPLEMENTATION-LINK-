@@ -1,0 +1,10 @@
+const $=id=>document.getElementById(id);
+async function post(url,pid){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d;}
+function esc(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));}
+async function load(){try{const r=await fetch('/api/overview');if(!r.ok)throw Error('Unable to load monitor data');const d=await r.json();$('cpu').textContent=d.system.cpu+'%';$('memory').textContent=d.system.memory+'%';$('count').textContent=d.system.process_count;$('alerts-count').textContent=d.alerts.length;
+$('processes').innerHTML=d.processes.map(p=>'<tr><td>'+p.pid+'</td><td>'+esc(p.name)+'</td><td>'+esc(p.user)+'</td><td>'+esc(p.status)+'</td><td>'+p.cpu+'</td><td>'+p.memory.toFixed(1)+'</td><td><button data-request="'+p.pid+'">Request review</button></td></tr>').join('')||'<tr><td colspan="7">No process information available.</td></tr>';
+$('alerts').innerHTML=d.alerts.map(a=>'<div class="item"><div><b>'+esc(a.name)+'</b> <span class="tag">'+a.severity+'</span><div class="small">PID '+a.pid+' · '+a.reasons.map(esc).join(' · ')+'</div></div><button data-request="'+a.pid+'">Request review</button></div>').join('')||'No threshold alerts.';
+$('actions').innerHTML=d.actions.map(a=>'<div class="item"><div><b>PID '+a.pid+'</b><div class="small">'+esc(a.status)+' · '+esc(a.note)+'</div></div>'+(a.status==='pending approval'?'<button data-approve="'+a.pid+'">Approve (demo)</button>':'')+'</div>').join('')||'No requests.';
+}catch(e){$('processes').innerHTML='<tr><td colspan="7">'+esc(e.message)+'</td></tr>';}}
+document.addEventListener('click',async e=>{const req=e.target.dataset.request,ap=e.target.dataset.approve;try{if(req){await post('/api/isolation/request',req);await load();}if(ap){await post('/api/isolation/approve',ap);await load();}}catch(err){alert(err.message);}});
+$('refresh').addEventListener('click',load);load();setInterval(load,5000);
